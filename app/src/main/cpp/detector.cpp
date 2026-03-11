@@ -98,6 +98,9 @@ std::vector<Detection> Detector::detect(cv::Mat& image)
     cv::Mat resized;
     cv::resize(image, resized, cv::Size(640, 640));
 
+    float scaleX=(float)image.cols / 640.0f;
+    float scaleY=(float)image.rows / 640.0f;
+
     // Normalize pixels
     resized.convertTo(resized, CV_32F, 1.0 / 255.0);
 
@@ -162,10 +165,10 @@ std::vector<Detection> Detector::detect(cv::Mat& image)
         float w  = output[i * 85 + 2];
         float h  = output[i * 85 + 3];
 
-        float x1 = cx - w / 2;
-        float y1 = cy - h / 2;
-        float x2 = cx + w / 2;
-        float y2 = cy + h / 2;
+        float x1 = (cx - w / 2)*scaleX;
+        float y1 = (cy - h / 2)*scaleY;
+        float x2 = (cx + w / 2)*scaleX;
+        float y2 = (cy + h / 2)*scaleY;
 
         float bestScore = 0;
         int classId = -1;

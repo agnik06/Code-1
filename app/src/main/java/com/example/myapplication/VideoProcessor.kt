@@ -9,44 +9,93 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Color
 import android.widget.ImageView
+import com.example.myapplication.DetectionWriter
 
 class VideoProcessor(
     private val context: Context,
     private val nativeBridge: NativeBridge,
     private val imageView: ImageView
 ) {
+    private var detectionWriter: DetectionWriter? = null
+    private var frameIndex: Int = 0
+
+//    fun process(uri: Uri) {
+//
+//        val retriever = MediaMetadataRetriever()
+//
+//        retriever.setDataSource(context, uri)
+//
+//        detectionWriter = DetectionWriter(context)
+//        frameIndex = 0
+//
+//        val duration =
+//            retriever.extractMetadata(
+//                MediaMetadataRetriever.METADATA_KEY_DURATION
+//            )!!.toLong()
+//
+//        var time = 0L
+//
+//        while (time < duration * 1000) {
+//
+//            val frame: Bitmap? =
+//                retriever.getFrameAtTime(
+//                    time,
+//                    MediaMetadataRetriever.OPTION_CLOSEST
+//                )
+//
+//            if (frame != null) {
+//
+//                frameIndex++
+//
+//                processFrame(frame)
+//            }
+//
+//            // advance ~0.5 seconds
+//            time += 500000
+//        }
+//        detectionWriter?.close()
+//
+//        retriever.release()
+//    }
 
     fun process(uri: Uri) {
 
-        val retriever = MediaMetadataRetriever()
+        Thread {
 
-        retriever.setDataSource(context, uri)
+            val retriever = MediaMetadataRetriever()
+            retriever.setDataSource(context, uri)
 
-        val duration =
-            retriever.extractMetadata(
-                MediaMetadataRetriever.METADATA_KEY_DURATION
-            )!!.toLong()
+            detectionWriter = DetectionWriter(context)
+            frameIndex = 0
 
-        var time = 0L
+            val duration =
+                retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_DURATION
+                )!!.toLong()
 
-        while (time < duration * 1000) {
+            var time = 0L
 
-            val frame: Bitmap? =
-                retriever.getFrameAtTime(
-                    time,
-                    MediaMetadataRetriever.OPTION_CLOSEST
-                )
+            while (time < duration * 1000) {
 
-            if (frame != null) {
+                val frame: Bitmap? =
+                    retriever.getFrameAtTime(
+                        time,
+                        MediaMetadataRetriever.OPTION_CLOSEST
+                    )
 
-                processFrame(frame)
+                if (frame != null) {
+
+                    frameIndex++
+                    processFrame(frame)
+                }
+
+                time += 500000
             }
 
-            // advance ~0.5 seconds
-            time += 500000
-        }
+            detectionWriter?.close()
+            retriever.release()
 
-        retriever.release()
+        }.start()
     }
 
     private fun drawBoxes(
@@ -74,15 +123,15 @@ class VideoProcessor(
 //            canvas.drawRect(x1, y1, x2, y2, paint)
 //        }
 
-        val scaleX = bitmap.width / 640f
-        val scaleY = bitmap.height / 640f
+//        val scaleX = bitmap.width / 640f
+//        val scaleY = bitmap.height / 640f
 
         for (det in detections) {
 
-            val x1 = det[0] * scaleX
-            val y1 = det[1] * scaleY
-            val x2 = det[2] * scaleX
-            val y2 = det[3] * scaleY
+            val x1 = det[0]
+            val y1 = det[1]
+            val x2 = det[2]
+            val y2 = det[3]
 
             canvas.drawRect(x1, y1, x2, y2, paint)
         }
@@ -125,6 +174,51 @@ class VideoProcessor(
 
         val boxes =
             nativeBridge.processFrame(buffer, width, height)
+
+//        for (det in boxes) {
+//
+//            val x1 = det[0]
+//            val y1 = det[1]
+//            val x2 = det[2]
+//            val y2 = det[3]
+//            val score = det[4]
+//            val classId = det[5].toInt()
+//
+//            val boxWidth = x2 - x1
+//            val boxHeight = y2 - y1
+//
+//            detectionWriter?.writeDetection(
+//                frameIndex,
+//                x1,
+//                y1,
+//                boxWidth,
+//                boxHeight,
+//                score,
+//                classId
+//            )
+//        }
+
+        for (det in boxes) {
+
+            val x1 = det[0]
+            val y1 = det[1]
+            val x2 = det[2]
+            val y2 = det[3]
+            val score = det[4]
+
+            val width = x2 - x1
+            val height = y2 - y1
+
+            detectionWriter?.writeDetection(
+                frameIndex,
+                x1,
+                y1,
+                width,
+                height,
+                score,
+                0
+            )
+        }
 
         val annotatedFrame =
             drawBoxes(bitmap, boxes)

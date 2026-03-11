@@ -2,12 +2,24 @@ cmake_minimum_required(VERSION 3.22.1)
 
 project("objecttracker")
 
+
+
 add_library(
         native-lib
         SHARED
+
         native-lib.cpp
         detector.cpp
+
+        tracker/src/Association.cpp
+        tracker/src/KalmanBoxTracker.cpp
+        tracker/src/KalmanFilter.cpp
+        tracker/src/OCSort.cpp
+        tracker/src/Utilities.cpp
+        tracker/src/lapjv.cpp
 )
+
+add_definitions(-DEIGEN_DONT_ALIGN_STATICALLY)
 
 find_library(
         log-lib
@@ -22,6 +34,13 @@ find_package(OpenCV REQUIRED)
 
 include_directories(
         ${OpenCV_INCLUDE_DIRS}
+)
+
+include_directories(
+        ${CMAKE_SOURCE_DIR}/tracker/include
+)
+include_directories(
+        ${CMAKE_SOURCE_DIR}/third_party/eigen
 )
 
 # ONNX headers

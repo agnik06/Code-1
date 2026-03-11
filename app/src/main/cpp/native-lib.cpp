@@ -5,6 +5,9 @@
 #include <android/log.h>
 #include "detector.h"
 #include "OCSort.hpp"
+using namespace std;
+
+
 
 
 
@@ -25,6 +28,8 @@ Java_com_example_objecttracker_NativeBridge_processFrame(
         jint height)
 {
     jbyte* frameData = env->GetByteArrayElements(frame, nullptr);
+
+
 
 //    cv::Mat image(height, width, CV_8UC3, frameData);
 //    cv::Mat rgbImage;
@@ -74,15 +79,27 @@ Java_com_example_objecttracker_NativeBridge_processFrame(
     {
         jfloatArray box = env->NewFloatArray(5);
 
+        float x1 = std::max(0.0f, tracks[i](0));
+        float y1 = std::max(0.0f, tracks[i](1));
+        float x2 = std::min((float)width, tracks[i](2));
+        float y2 = std::min((float)height, tracks[i](3));
+
+        // Ensure x2 > x1 and y2 > y1
+        if (x2 <= x1) x2 = x1 + 1;
+        if (y2 <= y1) y2 = y1 + 1;
+
+
         float values[5] = {
-                tracks[i](0),
-                tracks[i](1),
-                tracks[i](2),
-                tracks[i](3),
+                tracks[i](0),  //x1
+                tracks[i](1),  //y1
+                tracks[i](2),  //x2
+                tracks[i](3),  //y2 from tracker
                 tracks[i](4)
         };
 
         LOGI("Track ID: %f, BBox: [%f, %f, %f, %f]", values[4], values[0], values[1], values[2], values[3]);
+
+
 
         env->SetFloatArrayRegion(box, 0, 5, values);
         env->SetObjectArrayElement(arr, i, box);
@@ -103,6 +120,10 @@ Java_com_example_objecttracker_NativeBridge_initModel(
 {
     const char* path = env->GetStringUTFChars(modelPath, nullptr);
     detector.load(path);
+
+
+
+
     env->ReleaseStringUTFChars(modelPath, path);
 }
 

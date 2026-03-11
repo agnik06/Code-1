@@ -124,6 +124,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import java.io.FileOutputStream
 import androidx.appcompat.app.AppCompatActivity
+import com.example.myapplication.TrackerWriter
 
 
 class MainActivity : AppCompatActivity() {
@@ -137,6 +138,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var statusText: TextView
     private lateinit var imageView: ImageView
+    private lateinit var trackerWriter: TrackerWriter
 
     private val videoPicker =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -156,6 +158,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         nativeBridge = NativeBridge()
+
+//        trackerWriter= TrackerWriter(this)
 
         // Copy ONNX model from assets to internal storage
         val modelPath = copyModelToStorage("yolov5n.onnx")
@@ -275,12 +279,15 @@ class MainActivity : AppCompatActivity() {
         setProcessingState(true)
         updateStatus("Processing video...")
 
+        val trackerWriter = TrackerWriter(this)
+
         Thread {
             try {
-                val processor = VideoProcessor(this, nativeBridge, imageView)
+                val processor = VideoProcessor(this, nativeBridge, imageView,trackerWriter)
                 processor.process(uri)
 
                 runOnUiThread {
+//                    trackerWriter.close()
                     updateStatus("Processing complete.")
                     setProcessingState(false)
                 }

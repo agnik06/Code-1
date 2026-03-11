@@ -10,11 +10,13 @@ import android.graphics.Paint
 import android.graphics.Color
 import android.widget.ImageView
 import com.example.myapplication.DetectionWriter
+import com.example.myapplication.TrackerWriter
 
 class VideoProcessor(
     private val context: Context,
     private val nativeBridge: NativeBridge,
-    private val imageView: ImageView
+    private val imageView: ImageView,
+    private val trackerWriter: TrackerWriter
 ) {
     private var detectionWriter: DetectionWriter? = null
     private var frameIndex: Int = 0
@@ -60,7 +62,7 @@ class VideoProcessor(
 
     fun process(uri: Uri) {
 
-        Thread {
+
 
             val retriever = MediaMetadataRetriever()
             retriever.setDataSource(context, uri)
@@ -93,9 +95,10 @@ class VideoProcessor(
             }
 
             detectionWriter?.close()
+            trackerWriter.close()
             retriever.release()
 
-        }.start()
+
     }
 
     private fun drawBoxes(
@@ -128,12 +131,23 @@ class VideoProcessor(
 
         for (det in detections) {
 
-            val x1 = det[0]
-            val y1 = det[1]
-            val x2 = det[2]
-            val y2 = det[3]
+//            val x1 = det[0]
+//            val y1 = det[1]
+//            val x2 = det[2]
+//            val y2 = det[3]
 
-            canvas.drawRect(x1, y1, x2, y2, paint)
+
+
+            // CLIP COORDINATES BEFORE DRAWING
+            val x1 = maxOf(0f, det[0])
+            val y1 = maxOf(0f, det[1])
+            val x2 = minOf(bitmap.width.toFloat(), det[2])
+            val y2 = minOf(bitmap.height.toFloat(), det[3])
+
+            val clippedX2 = if (x2 <= x1) x1 + 1f else x2
+            val clippedY2 = if (y2 <= y1) y1 + 1f else y2
+
+            canvas.drawRect(x1, y1, clippedX2, clippedY2, paint)
         }
 
         return mutableBitmap
@@ -141,22 +155,22 @@ class VideoProcessor(
 
     private fun processFrame(bitmap: Bitmap) {
 
-        val width = bitmap.width
-        val height = bitmap.height
+        val frameWidth = bitmap.width
+        val frameHeight = bitmap.height
 
-        val pixels = IntArray(width * height)
+        val pixels = IntArray(frameWidth * frameHeight)
 
         bitmap.getPixels(
             pixels,
             0,
-            width,
+            frameWidth,
             0,
             0,
-            width,
-            height
+            frameWidth,
+            frameHeight
         )
 
-        val buffer = ByteArray(width * height * 3)
+        val buffer = ByteArray(frameWidth * frameHeight * 3)
 
         var idx = 0
 
@@ -173,7 +187,7 @@ class VideoProcessor(
         }
 
         val boxes =
-            nativeBridge.processFrame(buffer, width, height)
+            nativeBridge.processFrame(buffer, frameWidth, frameHeight)
 
 //        for (det in boxes) {
 //
@@ -200,24 +214,53 @@ class VideoProcessor(
 
         for (det in boxes) {
 
-            val x1 = det[0]
-            val y1 = det[1]
-            val x2 = det[2]
-            val y2 = det[3]
-            val score = det[4]
 
-            val width = x2 - x1
-            val height = y2 - y1
+            val x1 = maxOf(0f, det[0])
+            val y1 = maxOf(0f, det[1])
+            val x2 = minOf(frameWidth.toFloat(), det[2])
+            val y2 = minOf(frameHeight.toFloat(), det[3])
+
+
+            val clippedX2 = if (x2 <= x1) x1 + 1f else x2
+            val clippedY2 = if (y2 <= y1) y1 + 1f else y2
+
+//            val x1 = det[0]
+//            val y1 = det[1]
+//            val x2 = det[2]
+//            val y2 = det[3]
+            val trackId = det[4].toInt()
+
+//            val boxWidth = x2 - x1
+//            val boxHeight = y2 - y1
+
+            val boxWidth = clippedX2 - x1
+            val boxHeight = clippedY2 - y1
+
+
 
             detectionWriter?.writeDetection(
                 frameIndex,
                 x1,
                 y1,
-                width,
-                height,
-                score,
+                boxWidth,
+                boxHeight,
+                1f,
                 0
             )
+
+            println("Writing Track:")
+
+            trackerWriter.writeTrack(
+                frameIndex,
+                trackId,
+                x1,
+                y1,
+                clippedX2,
+                clippedY2
+
+            )
+
+
         }
 
         val annotatedFrame =
